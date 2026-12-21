@@ -2,9 +2,11 @@
 packages:
   - "."
 
-# workerd (Cloudflare's local runtime) downloads its binary in an install script.
+# Install scripts that are allowed to run (pnpm 11 fails the install on any other):
+# - workerd: Cloudflare's local runtime, downloads its binary.
+# - esbuild: wrangler's bundler, checks its platform binary.
 allowBuilds:
-  esbuild: set this to true or false
+  esbuild: true
   workerd: true
 
 # Use the project's @libsql/client in the Kysely dialect too (it pins an older copy).
