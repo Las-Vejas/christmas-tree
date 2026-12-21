@@ -82,10 +82,10 @@ const ornaments = shown
               tabindex={i === 0 ? 0 : -1}
               aria-expanded="false"
               aria-controls="tree-message"
-              aria-label={`Message from ${ornament.firstName}${ornament.isMine ? " (yours)" : ""}`}
+              aria-label={`Message from ${ornament.authorName}${ornament.isMine ? " (yours)" : ""}`}
               data-ornament
               data-mine={ornament.isMine ? "" : undefined}
-              data-name={ornament.firstName}
+              data-name={ornament.authorName}
               data-body={ornament.body}
               data-created={ornament.createdAt}
             >
