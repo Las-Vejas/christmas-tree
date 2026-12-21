@@ -32,9 +32,8 @@ export function createAuth(env: AppEnv, client: Client) {
             discoveryUrl: env.OAUTH_DISCOVERY_URL!,
             clientId: env.OAUTH_CLIENT_ID!,
             clientSecret: env.OAUTH_CLIENT_SECRET!,
-            scopes: ["openid", "email", "profile", "slack_id"],
+            scopes: ["openid", "slack_id"],
             pkce: true,
-            // Hack Club Auth puts slack_id in userinfo, so read that rather than the id_token.
             async getUserInfo(tokens) {
               if (!tokens.accessToken) return null;
               const discovery = (await (await fetch(env.OAUTH_DISCOVERY_URL!)).json()) as OidcDiscovery;
@@ -44,20 +43,20 @@ export function createAuth(env: AppEnv, client: Client) {
               });
               if (!res.ok) return null;
               const info = (await res.json()) as Record<string, unknown>;
+              if (typeof info.sub !== "string" || !info.sub) return null;
               return {
                 ...info,
-                id: String(info.sub),
-                email: String(info.email),
-                emailVerified: info.email_verified === true,
-                name: String(info.name ?? ""),
-                image: typeof info.picture === "string" ? info.picture : undefined,
+                id: info.sub,
+                email: `${info.sub.replace(/[^a-zA-Z0-9]/g, "_").toLowerCase()}@hackclub.invalid`,
+                emailVerified: false,
+                name: "friend",
               };
             },
             // Runs on every login (overrideUserInfo), so Slack name changes get picked up.
             async mapProfileToUser(profile) {
               const slackId = isSlackId(profile.slack_id) ? profile.slack_id : null;
               const slackName = slackId ? await fetchSlackDisplayName(slackId) : null;
-              return slackName ? { slackId, slackName } : { slackId };
+              return slackName ? { slackId, slackName, name: slackName } : { slackId };
             },
             overrideUserInfo: true,
           },

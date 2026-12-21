@@ -7,7 +7,10 @@ import { auth } from "../lib/auth";
 import { listTreeMessages } from "../lib/db";
 
 const session = await auth.api.getSession({ headers: Astro.request.headers });
-const firstName = session?.user.name.trim().split(/\s+/)[0];
+// Slack display name when we have one; older accounts fall back to their first name.
+const firstName = session
+  ? (session.user.slackName ?? session.user.name.trim().split(/\s+/)[0])
+  : undefined;
 const treeMessages = await listTreeMessages();
 ---
 
