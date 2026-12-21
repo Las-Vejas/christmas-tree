@@ -65,9 +65,24 @@ export function createAuth(env: AppEnv, client: Client) {
     );
   }
 
+  // BETTER_AUTH_URL can list several sites, comma-separated (e.g. the workers.dev URL and a
+  // custom domain). Logins work on each, and anything else is refused as "Invalid origin".
+  const siteURLs = (env.BETTER_AUTH_URL ?? "")
+    .split(",")
+    .map((url) => url.trim())
+    .filter(Boolean)
+    .map((url) => new URL(url));
+
   const auth = betterAuth({
     secret: env.BETTER_AUTH_SECRET,
-    baseURL: env.BETTER_AUTH_URL,
+    baseURL:
+      siteURLs.length > 1
+        ? {
+            allowedHosts: siteURLs.map((url) => url.host),
+            fallback: siteURLs[0].origin,
+            protocol: "auto",
+          }
+        : siteURLs[0]?.origin,
     database: { dialect: new LibsqlDialect({ client }), type: "sqlite" },
     user: {
       additionalFields: {

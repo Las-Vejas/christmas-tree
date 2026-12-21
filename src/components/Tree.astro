@@ -134,10 +134,15 @@ const ornaments = shown
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
   let open: HTMLButtonElement | null = null;
+  // Clicked open (stays until closed), as opposed to opened by hovering.
+  let pinned = false;
+  let hideTimer: number | undefined;
 
   function close() {
+    clearTimeout(hideTimer);
     open?.setAttribute("aria-expanded", "false");
     open = null;
+    pinned = false;
     popover.hidden = true;
   }
 
@@ -155,7 +160,7 @@ const ornaments = shown
   }
 
   function show(button: HTMLButtonElement) {
-    if (open === button) return close();
+    if (open === button) return;
     close();
     const created = new Date(Number(button.dataset.created));
     body.textContent = button.dataset.body ?? "";
@@ -174,14 +179,34 @@ const ornaments = shown
     const next = ornaments[(index + ornaments.length) % ornaments.length];
     ornaments.forEach((o) => (o.tabIndex = o === next ? 0 : -1));
     next.focus();
-    if (open) show(next);
+    if (open) {
+      show(next);
+      pinned = true;
+    }
   }
 
+  const isMouse = (event: PointerEvent) => event.pointerType === "mouse";
+  function hideSoon(event: PointerEvent) {
+    if (!isMouse(event) || pinned) return;
+    clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(close, 150);
+  }
+  popover.addEventListener("pointerenter", () => clearTimeout(hideTimer));
+  popover.addEventListener("pointerleave", hideSoon);
+
   ornaments.forEach((button, index) => {
+    button.addEventListener("pointerenter", (event) => {
+      if (!isMouse(event) || (pinned && open === button)) return;
+      clearTimeout(hideTimer);
+      show(button);
+    });
+    button.addEventListener("pointerleave", hideSoon);
     button.addEventListener("click", (event) => {
       event.stopPropagation();
       ornaments.forEach((o) => (o.tabIndex = o === button ? 0 : -1));
+      if (open === button && pinned) return close();
       show(button);
+      pinned = true;
     });
     button.addEventListener("keydown", (event) => {
       const moves: Record<string, number> = {
@@ -219,6 +244,7 @@ const ornaments = shown
     if (own) {
       ornaments.forEach((o) => (o.tabIndex = o === own ? 0 : -1));
       show(own);
+      pinned = true;
     }
   }
 </script>
