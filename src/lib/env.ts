@@ -1,4 +1,5 @@
-// Runtime configuration, read from the Worker's bindings (see cloudflare.config.ts).
+// Runtime configuration from the Worker's environment: .env in local dev,
+// the Worker's Variables and Secrets in production.
 import { env as workerEnv } from "cloudflare:workers";
 
 export interface AppEnv {

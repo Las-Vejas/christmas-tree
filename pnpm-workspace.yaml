@@ -4,6 +4,7 @@ packages:
 
 # workerd (Cloudflare's local runtime) downloads its binary in an install script.
 allowBuilds:
+  esbuild: set this to true or false
   workerd: true
 
 # Use the project's @libsql/client in the Kysely dialect too (it pins an older copy).
