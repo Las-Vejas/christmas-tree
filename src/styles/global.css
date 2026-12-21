@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --color-page: #f3f5f2;
+  --color-surface: #ffffff;
+  --color-ink: #141a16;
+  --color-muted: #5d6a62;
+  --color-line: #d6ddd7;
+  --color-error: #a3261b;
+  --color-hc-red: #ec3750;
+  --color-tree: #2e8b57;
+  --color-tree-dark: #1f5c3f;
+  --color-trunk: #8b5a2b;
+
+  --font-sans: "DM Sans Variable", "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fraunces Variable", "Fraunces", Georgia, serif;
+}

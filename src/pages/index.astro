@@ -1,16 +1,54 @@
 ---
+import Layout from "../layouts/Layout.astro";
+import Tree from "../components/Tree.astro";
+import HackClubLogin from "../components/HackClubLogin.astro";
+import LetterZone from "../components/LetterZone.astro";
+import { auth } from "../lib/auth";
+import { listTreeMessages } from "../lib/db";
+
+const session = await auth.api.getSession({ headers: Astro.request.headers });
+const firstName = session?.user.name.trim().split(/\s+/)[0];
+const treeMessages = await listTreeMessages();
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Layout title="Merry Christmas!">
+  <main
+    class="grid min-h-screen grid-cols-1 gap-[clamp(1.5rem,4vw,4rem)] p-[clamp(1.5rem,4vw,3.5rem)] md:grid-cols-2"
+  >
+    <section class="flex min-h-0 items-end justify-center">
+      <Tree
+        messages={treeMessages}
+        currentUserId={session?.user.id}
+        class="w-[min(100%,calc(60vh*452/604))] md:w-[min(100%,calc((100vh_-_2*clamp(1.5rem,4vw,3.5rem))*452/604))]"
+      />
+    </section>
+
+    <!-- On narrow screens the heading and form come first, tree below. -->
+    <section class="order-first flex min-w-0 flex-col gap-[clamp(1.25rem,3vh,2rem)] md:order-none md:pt-4">
+      <header class="flex flex-col gap-4">
+        <h1 class="min-w-0 font-display text-[clamp(2.25rem,5vw,4.5rem)] leading-[0.95] font-normal break-words">
+            {
+              firstName ? (
+                <>
+                  Merry Christmas, <span class="whitespace-nowrap">{firstName}!</span>
+                </>
+              ) : (
+                "Merry Christmas!"
+              )
+            }
+        </h1>
+        {
+          !session && (
+            <p class="max-w-[22ch] text-[clamp(1.25rem,2vw,1.75rem)] leading-tight font-bold">
+              Leave a nice message on the Christmas tree!
+            </p>
+          )
+        }
+      </header>
+
+      <div class="w-full max-w-xl">
+        {session ? <LetterZone user={session.user} /> : <HackClubLogin />}
+      </div>
+    </section>
+  </main>
+</Layout>

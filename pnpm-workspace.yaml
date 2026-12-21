@@ -1,0 +1,4 @@
+# better-sqlite3 ships prebuilt binaries in its package (prebuilds/), so its
+# native build script isn't needed. Deny the script explicitly.
+allowBuilds:
+  better-sqlite3: false
