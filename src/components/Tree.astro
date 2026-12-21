@@ -1,0 +1,224 @@
+---
+import type { TreeMessage } from "../lib/db";
+import { placeOrnaments, TREE_HEIGHT, TREE_POINTS, TREE_WIDTH } from "../lib/tree";
+
+interface Props {
+  messages: TreeMessage[];
+  /** Marks this user's ornament as theirs. */
+  currentUserId?: string;
+  class?: string;
+}
+
+const { messages, currentUserId, class: className } = Astro.props;
+
+const { points, size } = placeOrnaments(messages.length);
+// If the tree is ever completely full, show the newest messages that fit.
+const shown = messages.slice(messages.length - points.length);
+
+// Ornament artwork in public/ornaments, with each file's own width × height.
+const SHAPES = [
+  { src: "/ornaments/red.svg", width: 55, height: 76 },
+  { src: "/ornaments/yellow.svg", width: 55, height: 77 },
+  { src: "/ornaments/green.svg", width: 55, height: 77 },
+  { src: "/ornaments/bell.svg", width: 60, height: 89 },
+  { src: "/ornaments/star.svg", width: 75, height: 83 },
+  { src: "/ornaments/snowflake.svg", width: 56, height: 84 },
+  { src: "/ornaments/candycane.svg", width: 38, height: 83 },
+];
+
+/** Same message, same ornament, on every load. */
+function shapeFor(id: string) {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return SHAPES[Math.abs(hash) % SHAPES.length];
+}
+
+const ornaments = shown
+  .map((message, i) => ({
+    ...message,
+    x: points[i].x,
+    y: points[i].y,
+    shape: shapeFor(message.id),
+    isMine: message.userId === currentUserId,
+  }))
+  // Keyboard order follows the tree from top to bottom.
+  .sort((a, b) => a.y - b.y || a.x - b.x);
+
+---
+
+<div
+  class:list={["relative aspect-[452/604]", className]}
+  data-tree
+>
+  <svg
+    class="block h-full w-full"
+    viewBox={`0 0 ${TREE_WIDTH} ${TREE_HEIGHT}`}
+    role="img"
+    aria-label={`Christmas tree with ${shown.length} ${shown.length === 1 ? "message" : "messages"}`}
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <rect class="fill-trunk" x="200" y="549" width="52" height="55" />
+    <polygon class="fill-tree" points={TREE_POINTS} />
+  </svg>
+
+  {
+    ornaments.length > 0 && (
+      <ul class="contents" aria-label="Messages on the tree">
+        {ornaments.map((ornament, i) => (
+          <li class="contents">
+            <button
+              type="button"
+              class:list={[
+                "absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-md transition-transform",
+                "hover:scale-115 focus-visible:scale-115 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+                "aria-expanded:scale-115 aria-expanded:outline-2 aria-expanded:outline-offset-2 aria-expanded:outline-white",
+                ornament.isMine ? "ornament-glow z-[1]" : "drop-shadow-[0_2px_2px_rgb(0_0_0/0.25)]",
+              ]}
+              style={{
+                left: `${(ornament.x / TREE_WIDTH) * 100}%`,
+                top: `${(ornament.y / TREE_HEIGHT) * 100}%`,
+                width: `${((size * ornament.shape.width) / ornament.shape.height / TREE_WIDTH) * 100}%`,
+              }}
+              tabindex={i === 0 ? 0 : -1}
+              aria-expanded="false"
+              aria-controls="tree-message"
+              aria-label={`Message from ${ornament.firstName}${ornament.isMine ? " (yours)" : ""}`}
+              data-ornament
+              data-mine={ornament.isMine ? "" : undefined}
+              data-name={ornament.firstName}
+              data-body={ornament.body}
+              data-created={ornament.createdAt}
+            >
+              <img
+                class="block h-auto w-full"
+                src={ornament.shape.src}
+                width={ornament.shape.width}
+                height={ornament.shape.height}
+                alt=""
+                draggable="false"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  <div
+    id="tree-message"
+    class="absolute z-10 w-64 max-w-full rounded-xl bg-surface p-4 shadow-[0_8px_24px_rgb(0_0_0/0.18)]"
+    role="dialog"
+    aria-label="Message"
+    aria-live="polite"
+    data-popover
+    hidden
+  >
+    <blockquote class="text-base leading-relaxed break-words whitespace-pre-wrap" data-popover-body>
+    </blockquote>
+    <p class="mt-2 text-sm text-muted">
+      —{" "}<span class="font-bold text-ink" data-popover-name></span>
+      <span class="font-bold text-tree-dark" data-popover-mine hidden>{" "}(you)</span>
+      {" "}·{" "}<time data-popover-time></time>
+    </p>
+  </div>
+</div>
+
+<script>
+  const tree = document.querySelector<HTMLElement>("[data-tree]")!;
+  const ornaments = [...tree.querySelectorAll<HTMLButtonElement>("[data-ornament]")];
+  const popover = tree.querySelector<HTMLElement>("[data-popover]")!;
+  const body = popover.querySelector<HTMLElement>("[data-popover-body]")!;
+  const name = popover.querySelector<HTMLElement>("[data-popover-name]")!;
+  const mine = popover.querySelector<HTMLElement>("[data-popover-mine]")!;
+  const time = popover.querySelector<HTMLTimeElement>("[data-popover-time]")!;
+  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+  let open: HTMLButtonElement | null = null;
+
+  function close() {
+    open?.setAttribute("aria-expanded", "false");
+    open = null;
+    popover.hidden = true;
+  }
+
+  function position(button: HTMLButtonElement) {
+    const treeBox = tree.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    const cx = box.left + box.width / 2 - treeBox.left;
+    const gap = 10;
+    const left = Math.min(Math.max(cx - popover.offsetWidth / 2, 0), treeBox.width - popover.offsetWidth);
+    // Open above the ornament, or below it near the top of the tree.
+    const above = box.top - treeBox.top - gap - popover.offsetHeight;
+    const top = above >= 0 ? above : box.bottom - treeBox.top + gap;
+    popover.style.left = `${left}px`;
+    popover.style.top = `${top}px`;
+  }
+
+  function show(button: HTMLButtonElement) {
+    if (open === button) return close();
+    close();
+    const created = new Date(Number(button.dataset.created));
+    body.textContent = button.dataset.body ?? "";
+    name.textContent = button.dataset.name ?? "";
+    mine.hidden = !("mine" in button.dataset);
+    time.dateTime = created.toISOString();
+    time.textContent = dateFormat.format(created);
+    popover.hidden = false;
+    position(button);
+    button.setAttribute("aria-expanded", "true");
+    open = button;
+  }
+
+  // Roving focus: one tab stop for the whole tree, arrow keys move between ornaments.
+  function focusAt(index: number) {
+    const next = ornaments[(index + ornaments.length) % ornaments.length];
+    ornaments.forEach((o) => (o.tabIndex = o === next ? 0 : -1));
+    next.focus();
+    if (open) show(next);
+  }
+
+  ornaments.forEach((button, index) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      ornaments.forEach((o) => (o.tabIndex = o === button ? 0 : -1));
+      show(button);
+    });
+    button.addEventListener("keydown", (event) => {
+      const moves: Record<string, number> = {
+        ArrowRight: index + 1,
+        ArrowDown: index + 1,
+        ArrowLeft: index - 1,
+        ArrowUp: index - 1,
+        Home: 0,
+        End: ornaments.length - 1,
+      };
+      if (event.key in moves) {
+        event.preventDefault();
+        focusAt(moves[event.key]);
+      }
+    });
+  });
+
+  popover.addEventListener("click", (event) => event.stopPropagation());
+  document.addEventListener("click", close);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && open) {
+      const button = open;
+      close();
+      button.focus();
+    }
+  });
+  window.addEventListener("resize", () => open && position(open));
+
+  // Right after posting, open the new ornament so people see where it went.
+  const url = new URL(location.href);
+  if (url.searchParams.has("posted")) {
+    url.searchParams.delete("posted");
+    history.replaceState(null, "", url);
+    const own = ornaments.find((o) => "mine" in o.dataset);
+    if (own) {
+      ornaments.forEach((o) => (o.tabIndex = o === own ? 0 : -1));
+      show(own);
+    }
+  }
+</script>

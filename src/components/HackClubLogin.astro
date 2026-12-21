@@ -1,0 +1,47 @@
+---
+import { oauthProvider } from "../lib/auth";
+---
+
+<div class="flex flex-col items-start gap-4">
+  {
+    oauthProvider ? (
+      <button
+        type="button"
+        class="flex max-w-full cursor-pointer items-center justify-center gap-3 rounded-lg bg-hc-red px-5 py-3 text-left text-[1.2rem] leading-snug font-bold text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-hc-red disabled:cursor-wait disabled:opacity-70"
+        data-oauth-provider={oauthProvider.id}
+      >
+        <img class="block shrink-0" src="/hackclub-icon.svg" alt="" width="28" height="28" />
+        Continue with {oauthProvider.name}
+      </button>
+    ) : (
+      <p class="text-sm text-error">
+        Sign-in isn't configured yet. Set the OAUTH_* values in .env.
+      </p>
+    )
+  }
+
+  
+  <p class="text-sm text-error" role="alert" data-error hidden></p>
+</div>
+
+<script>
+  import { authClient } from "../lib/auth-client";
+
+  const button = document.querySelector<HTMLButtonElement>("[data-oauth-provider]");
+  const errorEl = document.querySelector<HTMLElement>("[data-error]")!;
+
+  button?.addEventListener("click", async () => {
+    errorEl.hidden = true;
+    button.disabled = true;
+    const { error } = await authClient.signIn.social({
+      provider: button.dataset.oauthProvider!,
+      callbackURL: "/",
+      errorCallbackURL: "/",
+    });
+    if (error) {
+      button.disabled = false;
+      errorEl.textContent = error.message ?? "Could not start sign-in. Try again.";
+      errorEl.hidden = false;
+    }
+  });
+</script>

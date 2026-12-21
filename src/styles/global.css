@@ -15,3 +15,25 @@
   --font-sans: "DM Sans Variable", "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Fraunces Variable", "Fraunces", Georgia, serif;
 }
+
+/* Glow around the signed-in user's own ornament on the tree. */
+@layer components {
+  .ornament-glow {
+    filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #fff)
+      drop-shadow(0 0 14px rgb(255 214 102 / 0.95));
+    animation: ornament-glow 2.4s ease-in-out infinite;
+  }
+
+  @keyframes ornament-glow {
+    50% {
+      filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px #fff)
+        drop-shadow(0 0 22px rgb(255 214 102 / 1));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ornament-glow {
+      animation: none;
+    }
+  }
+}

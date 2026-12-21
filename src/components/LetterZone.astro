@@ -1,0 +1,157 @@
+---
+import { getMessageByUser, MESSAGE_MAX_LENGTH } from "../lib/db";
+import SignOutButton from "./SignOutButton.astro";
+
+interface Props {
+  user: { id: string; name: string };
+}
+
+const { user } = Astro.props;
+const message = await getMessageByUser(user.id);
+---
+
+<section class="flex w-full flex-col gap-6" aria-label="Write your message">
+  <form class="flex flex-col gap-3" data-letter-form novalidate hidden={message !== null}>
+    <label for="letter-body" class="font-bold text-lg">Your message</label>
+    <p class="-mt-2 text-sm text-muted">You can leave one message, so make it count.</p>
+    <button type="button" class="-mt-2 cursor-pointer self-start text-sm text-muted underline underline-offset-2 hover:text-ink" popovertarget="disclaimer">Disclaimer</button>
+    <div id="disclaimer" popover class="m-auto w-80 rounded-xl bg-surface p-5 shadow-xl backdrop:bg-black/30">
+        Please make sure your message is nice since to delete a message, you have to message me (<a href="https://hackclub.enterprise.slack.com/team/U0930DMR4BA" class="underline">@vejas</a>) on Slack, and I can't guarantee that you won't be reported if the message is offensive to people.
+      <button type="button" popovertarget="disclaimer" popovertargetaction="hide" class="mt-3 block cursor-pointer underline">
+        Close
+      </button>
+    </div>
+    <textarea
+      id="letter-body"
+      name="body"
+      rows="5"
+      maxlength={MESSAGE_MAX_LENGTH}
+      required
+      placeholder="Wishing everyone a cozy holiday…"
+      aria-describedby="letter-count letter-error"
+      class="w-full resize-y border-0 border-b-2 border-line bg-transparent px-0 py-2 text-lg leading-relaxed placeholder:text-muted/70 focus-visible:border-tree focus-visible:outline-none"
+    ></textarea>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p id="letter-count" class="text-sm text-muted tabular-nums" data-count aria-live="polite">
+        0 / {MESSAGE_MAX_LENGTH}
+      </p>
+      <button
+        type="submit"
+        class="cursor-pointer rounded-lg bg-tree-dark px-5 py-2.5 font-bold text-white hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tree-dark disabled:cursor-not-allowed disabled:opacity-60"
+        data-submit
+        disabled
+      >
+        Hang it on the tree
+      </button>
+    </div>
+
+    <p id="letter-error" class="text-sm text-error" role="alert" data-error hidden></p>
+  </form>
+
+  <section
+    aria-labelledby="sent-heading"
+    class="flex flex-col gap-3"
+    data-sent
+    tabindex="-1"
+    hidden={message === null}
+  >
+    <h3 id="sent-heading" class="font-bold text-tree-dark">Your message is on the tree!</h3>
+    <figure class="border-l-4 border-tree py-1 pl-4">
+      <blockquote class="text-lg leading-relaxed break-words whitespace-pre-wrap" data-body>
+        {message?.body}
+      </blockquote>
+      <figcaption class="mt-2 text-xs text-muted">
+        <time
+          data-time
+          datetime={message ? new Date(message.createdAt).toISOString() : undefined}
+        >
+          {message && new Date(message.createdAt).toISOString().slice(0, 10)}
+        </time>
+      </figcaption>
+    </figure>
+  </section>
+
+  <p class="text-sm text-muted">
+    Signed in as {user.name} · <SignOutButton />
+  </p>
+</section>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("[data-letter-form]")!;
+  const textarea = form.querySelector<HTMLTextAreaElement>("textarea")!;
+  const count = form.querySelector<HTMLElement>("[data-count]")!;
+  const submit = form.querySelector<HTMLButtonElement>("[data-submit]")!;
+  const errorEl = form.querySelector<HTMLElement>("[data-error]")!;
+  const sent = document.querySelector<HTMLElement>("[data-sent]")!;
+  const sentBody = sent.querySelector<HTMLElement>("[data-body]")!;
+  const sentTime = sent.querySelector<HTMLTimeElement>("[data-time]")!;
+
+  const MAX = textarea.maxLength;
+  const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+  // Show the time in the reader's own time zone.
+  function formatTime(ms: number) {
+    const date = new Date(ms);
+    sentTime.dateTime = date.toISOString();
+    sentTime.textContent = timeFormat.format(date);
+  }
+
+  if (sentTime.dateTime) formatTime(Date.parse(sentTime.dateTime));
+
+  function showSent(body: string, createdAt: number) {
+    sentBody.textContent = body;
+    formatTime(createdAt);
+    form.hidden = true;
+    sent.hidden = false;
+    sent.focus();
+  }
+
+  function updateCount() {
+    count.textContent = `${textarea.value.length} / ${MAX}`;
+    submit.disabled = textarea.value.trim().length === 0;
+  }
+
+  textarea.addEventListener("input", updateCount);
+  updateCount();
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    errorEl.hidden = true;
+
+    const body = textarea.value.trim();
+    if (!body) return;
+
+    submit.disabled = true;
+    try {
+      const response = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ body }),
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.status === 409) {
+        // Already posted (e.g. from another tab): reload to show the saved message.
+        window.location.reload();
+        return;
+      }
+
+      if (!response.ok) {
+        errorEl.textContent = data.error ?? "Couldn't send your message. Try again.";
+        errorEl.hidden = false;
+        return;
+      }
+
+      // Reload so the new ornament appears on the tree; ?posted opens it.
+      showSent(data.message.body, data.message.createdAt);
+      window.location.href = "/?posted";
+    } catch {
+      errorEl.textContent = "Couldn't reach the server. Check your connection and try again.";
+      errorEl.hidden = false;
+    } finally {
+      updateCount();
+    }
+  });
+
+</script>

@@ -1,0 +1,16 @@
+<button
+  type="button"
+  class="cursor-pointer text-ink underline underline-offset-2 hover:text-tree-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tree"
+  data-sign-out
+>
+  Log out
+</button>
+
+<script>
+  import { authClient } from "../lib/auth-client";
+
+  document.querySelector("[data-sign-out]")?.addEventListener("click", async () => {
+    await authClient.signOut();
+    window.location.reload();
+  });
+</script>
