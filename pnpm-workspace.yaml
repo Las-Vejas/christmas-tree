@@ -1,4 +1,11 @@
-# better-sqlite3 ships prebuilt binaries in its package (prebuilds/), so its
-# native build script isn't needed. Deny the script explicitly.
+# Single-package repo. `packages` is listed so older pnpm versions accept this file.
+packages:
+  - "."
+
+# workerd (Cloudflare's local runtime) downloads its binary in an install script.
 allowBuilds:
-  better-sqlite3: false
+  workerd: true
+
+# Use the project's @libsql/client in the Kysely dialect too (it pins an older copy).
+overrides:
+  "@libsql/kysely-libsql>@libsql/client": "^0.18.0"

@@ -1,9 +1,11 @@
-import "dotenv/config";
-import { createClient, LibsqlError } from "@libsql/client";
+import { LibsqlError } from "@libsql/client";
+// The web client talks to Turso over HTTP, which is what Cloudflare Workers support.
+import { createClient } from "@libsql/client/web";
+import { env } from "./env";
 
 export const db = createClient({
-  url: process.env.DB_URL!,
-  authToken: process.env.DB_TOKEN,
+  url: env.DB_URL!,
+  authToken: env.DB_TOKEN,
 });
 
 export const MESSAGE_MAX_LENGTH = 280;

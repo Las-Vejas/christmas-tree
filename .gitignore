@@ -25,3 +25,7 @@ pnpm-debug.log*
 
 # local database
 sqlite.db
+
+# Cloudflare local secrets
+.dev.vars*
+.cloudflare/
