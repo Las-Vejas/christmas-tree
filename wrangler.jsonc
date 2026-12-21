@@ -1,7 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "christmas-tree",
-  "compatibility_date": "2026-12-21"
+  "compatibility_date": "2026-12-21",
+  // Keep variables set in the dashboard; without this, each deploy deletes them.
+  "keep_vars": true
   // Secrets (BETTER_AUTH_*, DB_*, OAUTH_*) come from .env locally
   // and from the Worker's Variables and Secrets settings in production.
 }
